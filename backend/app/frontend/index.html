@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ADF JSON to PySpark Generator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            margin: 0;
+            padding: 0;
+            color: #1f2937;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 40px auto;
+            background: #ffffff;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 28px;
+        }
+
+        p {
+            color: #4b5563;
+        }
+
+        .section {
+            margin-top: 24px;
+            padding: 20px;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            background: #fafafa;
+        }
+
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        button {
+            background: #111827;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        button:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        input[type="file"] {
+            padding: 8px;
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+        }
+
+        pre {
+            background: #111827;
+            color: #f9fafb;
+            padding: 16px;
+            border-radius: 10px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            max-height: 400px;
+        }
+
+        .status {
+            margin-top: 12px;
+            padding: 12px;
+            border-radius: 8px;
+            background: #eef2ff;
+            color: #1e3a8a;
+            border: 1px solid #c7d2fe;
+        }
+
+        .error {
+            background: #fef2f2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        .success {
+            background: #ecfdf5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+
+        .meta {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .card {
+            background: white;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .label {
+            font-size: 12px;
+            color: #6b7280;
+            margin-bottom: 4px;
+        }
+
+        .value {
+            font-size: 14px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>ADF JSON to PySpark Generator</h1>
+        <p>Upload a small ADF Pipeline JSON, analyze it, generate equivalent PySpark, and download the output file.</p>
+
+        <div class="section">
+            <h2>1. Upload JSON</h2>
+            <input type="file" id="jsonFile" accept=".json" />
+            <div class="row">
+                <button id="uploadBtn">Upload JSON</button>
+                <button id="analyzeBtn" disabled>Analyze</button>
+                <button id="generateBtn" disabled>Generate PySpark</button>
+                <button id="downloadBtn" disabled>Download Generated File</button>
+            </div>
+            <div id="statusBox" class="status">Waiting for file upload.</div>
+
+            <div class="meta">
+                <div class="card">
+                    <div class="label">Upload ID</div>
+                    <div class="value" id="uploadIdValue">-</div>
+                </div>
+                <div class="card">
+                    <div class="label">Generated Filename</div>
+                    <div class="value" id="generatedFilenameValue">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>2. Analysis Output</h2>
+            <pre id="analysisOutput">No analysis yet.</pre>
+        </div>
+
+        <div class="section">
+            <h2>3. Generated PySpark</h2>
+            <pre id="codeOutput">No generated code yet.</pre>
+        </div>
+    </div>
+
+    <script>
+        let uploadId = null;
+        let generatedFilename = null;
+
+        const fileInput = document.getElementById("jsonFile");
+        const uploadBtn = document.getElementById("uploadBtn");
+        const analyzeBtn = document.getElementById("analyzeBtn");
+        const generateBtn = document.getElementById("generateBtn");
+        const downloadBtn = document.getElementById("downloadBtn");
+
+        const statusBox = document.getElementById("statusBox");
+        const analysisOutput = document.getElementById("analysisOutput");
+        const codeOutput = document.getElementById("codeOutput");
+
+        const uploadIdValue = document.getElementById("uploadIdValue");
+        const generatedFilenameValue = document.getElementById("generatedFilenameValue");
+
+        function setStatus(message, type = "info") {
+            statusBox.textContent = message;
+            statusBox.className = "status";
+
+            if (type === "error") {
+                statusBox.classList.add("error");
+            } else if (type === "success") {
+                statusBox.classList.add("success");
+            }
+        }
+
+        uploadBtn.addEventListener("click", async () => {
+            const file = fileInput.files[0];
+
+            if (!file) {
+                setStatus("Please select a JSON file first.", "error");
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            try {
+                setStatus("Uploading JSON file...");
+                const response = await fetch("/upload-json", {
+                    method: "POST",
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || "Upload failed.");
+                }
+
+                uploadId = data.upload_id;
+                uploadIdValue.textContent = uploadId;
+
+                analyzeBtn.disabled = false;
+                generateBtn.disabled = false;
+
+                setStatus("JSON uploaded successfully.", "success");
+            } catch (error) {
+                setStatus(error.message, "error");
+            }
+        });
+
+        analyzeBtn.addEventListener("click", async () => {
+            if (!uploadId) {
+                setStatus("Upload a file before analyzing.", "error");
+                return;
+            }
+
+            try {
+                setStatus("Analyzing pipeline...");
+                const response = await fetch("/analyze", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        upload_id: uploadId
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || "Analysis failed.");
+                }
+
+                analysisOutput.textContent = JSON.stringify(data, null, 2);
+                setStatus("Pipeline analyzed successfully.", "success");
+            } catch (error) {
+                setStatus(error.message, "error");
+            }
+        });
+
+        generateBtn.addEventListener("click", async () => {
+            if (!uploadId) {
+                setStatus("Upload a file before generating code.", "error");
+                return;
+            }
+
+            try {
+                setStatus("Generating PySpark code...");
+                const response = await fetch("/generate", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        upload_id: uploadId
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || "Code generation failed.");
+                }
+
+                codeOutput.textContent = data.generated_code || "No code returned.";
+                generatedFilename = data.generated_filename || null;
+                generatedFilenameValue.textContent = generatedFilename || "-";
+
+                if (generatedFilename) {
+                    downloadBtn.disabled = false;
+                }
+
+                setStatus("PySpark code generated successfully.", "success");
+            } catch (error) {
+                setStatus(error.message, "error");
+            }
+        });
+
+        downloadBtn.addEventListener("click", () => {
+            if (!generatedFilename) {
+                setStatus("No generated file available for download.", "error");
+                return;
+            }
+
+            window.location.href = `/download?filename=${encodeURIComponent(generatedFilename)}`;
+        });
+    </script>
+</body>
+</html>

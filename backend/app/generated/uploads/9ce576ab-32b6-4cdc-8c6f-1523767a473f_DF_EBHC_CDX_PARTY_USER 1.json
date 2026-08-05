@@ -1,0 +1,45 @@
+{
+  "name": "DF_EBHC_CDX_PARTY_USER",
+  "properties": {
+    "folder": {
+      "name": "2 - DWH/EBHC/CDX_PARTY"
+    },
+    "type": "MappingDataFlow",
+    "typeProperties": {
+      "sources": [
+        {
+          "linkedService": {
+            "referenceName": "Synapse Serverless",
+            "type": "LinkedServiceReference"
+          },
+          "name": "TBYODSTEBHCLCCRMUTS"
+        }
+      ],
+      "sinks": [
+        {
+          "linkedService": {
+            "referenceName": "StagingBlobStorage",
+            "type": "LinkedServiceReference"
+          },
+          "name": "User"
+        }
+      ],
+      "transformations": [
+        {
+          "name": "CastOfTBYODSTEBHCLCCRMUTS",
+          "description": "Creates an explicit mapping for each drifted column"
+        },
+        {
+          "name": "AddingMetaDeleted"
+        }
+      ],
+      "udfLibraries": [
+        {
+          "referenceName": "Toolbox",
+          "type": "DataFlowReference"
+        }
+      ],
+      "script": "parameters{\n\tstagingFolderPath as string,\n\tstagingFileName as string,\n\tstagingFileSystem as string\n}\nsource(allowSchemaDrift: true,\n\tvalidateSchema: false,\n\tformat: 'query',\n\tstore: 'synapseanalytics',\n\tquery: 'SELECT\\n         CONCAT(TRIM(AIDNUTS),\\'JR\\') as idTechnicalParty,\\n         LIDNUTS as idUser,\\n         LNOMUTS as UserLastName,\\n         LPRNUTS as UserFirstName,\\n         LNOMCPEUTS as UserFullName,\\n         LADRPCPCPEUTS as UserPrimaryAddress,\\n         LPMRLGNIFOADRUTS as UserFirstLineAddress,\\n         LSDELGNIFOADRUTS as UserSecondLineAddress,\\n         LCPOADRUTS as UserZIPCode,\\n         LNOMVILADR001UTS as UserCity,\\n         LETAPVCUTS as UserState,\\n         LNOMPAYRGNADR001UTS as UserCountry,\\n         LNETADRUTS as UserZoningCode,\\n         LNUMFAXADRUTS as UserFaxNumber,\\n         AIDNUNTCMRUTS as idUserBusinessUnit,\\n         LNOMUNTCMRUTS as UserBusinessUnitName,\\n         AIDNPRDUTS as idUserCaseProduct,\\n         LNOMPRDUTS as UserCaseProductName,\\n         LCPIUTS as CPIUser,\\n         AIDNDOMUTS as idUserDomain,\\n         LNOMDOMUTS as DomainUserName,\\n         LADREMAPSOUTS as UserPersonalEmail,\\n         LTITPOSUTS as UserJobTitle,\\n         LTELPCPUTS as UserMainPhone,\\n         LTELMOBUTS as UserMobilePhone,\\n         LAUETELUTS as UserOtherPhone,\\n         AIDNEMPUTS as idUserEmployee,\\n         LEMAINEUTS as UserInternalEmail,\\n         LBTEEMAEQPUTS as UserTeamMailbox,\\n         LTITUTS as UserTitle,\\n         meta_source_extraction_date as CollectDataLotNumber,\\n           BRRDDEL as isRecordDeleted\\nFROM [ods_ebhc_customer_relationship_management].[tbyodstebhclccrmuts]',\n\tisolationLevel: 'READ_UNCOMMITTED',\n\tstaged: false) ~> TBYODSTEBHCLCCRMUTS\nTBYODSTEBHCLCCRMUTS derive(idTechnicalParty = toString(byName('idTechnicalParty')),\n\t\tidUser = toString(byName('idUser')),\n\t\tUserLastName = toString(byName('UserLastName')),\n\t\tUserFirstName = toString(byName('UserFirstName')),\n\t\tUserFullName = toString(byName('UserFullName')),\n\t\tUserPrimaryAddress = toString(byName('UserPrimaryAddress')),\n\t\tUserFirstLineAddress = toString(byName('UserFirstLineAddress')),\n\t\tUserSecondLineAddress = toString(byName('UserSecondLineAddress')),\n\t\tUserZIPCode = toString(byName('UserZIPCode')),\n\t\tUserCity = toString(byName('UserCity')),\n\t\tUserState = toString(byName('UserState')),\n\t\tUserCountry = toString(byName('UserCountry')),\n\t\tUserZoningCode = toString(byName('UserZoningCode')),\n\t\tUserFaxNumber = toString(byName('UserFaxNumber')),\n\t\tidUserBusinessUnit = toString(byName('idUserBusinessUnit')),\n\t\tUserBusinessUnitName = toString(byName('UserBusinessUnitName')),\n\t\tidUserCaseProduct = toString(byName('idUserCaseProduct')),\n\t\tUserCaseProductName = toString(byName('UserCaseProductName')),\n\t\tCPIUser = toString(byName('CPIUser')),\n\t\tidUserDomain = toString(byName('idUserDomain')),\n\t\tDomainUserName = toString(byName('DomainUserName')),\n\t\tUserPersonalEmail = toString(byName('UserPersonalEmail')),\n\t\tUserJobTitle = toString(byName('UserJobTitle')),\n\t\tUserMainPhone = toString(byName('UserMainPhone')),\n\t\tUserMobilePhone = toString(byName('UserMobilePhone')),\n\t\tUserOtherPhone = toString(byName('UserOtherPhone')),\n\t\tidUserEmployee = toString(byName('idUserEmployee')),\n\t\tUserInternalEmail = toString(byName('UserInternalEmail')),\n\t\tUserTeamMailbox = toString(byName('UserTeamMailbox')),\n\t\tUserTitle = toString(byName('UserTitle')),\n\t\tCollectDataLotNumber = toTimestamp(byName('CollectDataLotNumber')),\n\t\tisRecordDeleted = toString(byName('isRecordDeleted'))) ~> CastOfTBYODSTEBHCLCCRMUTS\nCastOfTBYODSTEBHCLCCRMUTS derive(meta_deleted = mapDeletionCode(toString(byName('isRecordDeleted')),toString(byName('BRRDDEL'))),\n\t\tisCurrentSituation = 1) ~> AddingMetaDeleted\nAddingMetaDeleted sink(allowSchemaDrift: true,\n\tvalidateSchema: false,\n\tformat: 'parquet',\n\tfileSystem: ($stagingFileSystem),\n\tfolderPath: ($stagingFolderPath),\n\tpartitionFileNames:[($stagingFileName)],\n\tumask: 0022,\n\tpreCommands: [],\n\tpostCommands: [],\n\tskipDuplicateMapInputs: true,\n\tskipDuplicateMapOutputs: true,\n\tpartitionBy('hash', 1)) ~> User"
+    }
+  }
+}

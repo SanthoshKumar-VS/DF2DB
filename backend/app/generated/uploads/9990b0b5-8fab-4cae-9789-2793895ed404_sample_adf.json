@@ -1,0 +1,59 @@
+{
+  "name": "Customer_Load",
+  "properties": {
+    "variables": {
+      "load_flag": {
+        "type": "String",
+        "defaultValue": "Y"
+      }
+    },
+    "activities": [
+      {
+        "name": "Lookup_Customers",
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "AzureSqlSource",
+            "sqlReaderQuery": "SELECT * FROM customers"
+          }
+        }
+      },
+      {
+        "name": "Copy_Customers",
+        "type": "Copy",
+        "typeProperties": {
+          "source": {
+            "type": "DelimitedTextSource"
+          },
+          "sink": {
+            "type": "DeltaSink"
+          }
+        }
+      },
+      {
+        "name": "Check_Load",
+        "type": "IfCondition",
+        "typeProperties": {
+          "expression": {
+            "value": "@equals(variables('load_flag'),'Y')",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "name": "Set_Status",
+              "type": "SetVariable",
+              "typeProperties": {
+                "variableName": "status",
+                "value": {
+                  "value": "SUCCESS",
+                  "type": "Expression"
+                }
+              }
+            }
+          ],
+          "ifFalseActivities": []
+        }
+      }
+    ]
+  }
+}

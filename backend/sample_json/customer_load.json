@@ -1,0 +1,94 @@
+{
+  "name": "Customer_Load",
+  "properties": {
+    "parameters": {
+      "source_file": {
+        "type": "String",
+        "defaultValue": "customer.csv"
+      }
+    },
+    "variables": {
+      "load_flag": {
+        "type": "String",
+        "defaultValue": "Y"
+      }
+    },
+    "activities": [
+      {
+        "name": "Lookup_Customer_Count",
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "AzureSqlSource",
+            "sqlReaderQuery": "SELECT COUNT(*) AS customer_count FROM staging_customers"
+          }
+        }
+      },
+      {
+        "name": "Copy_Customer_File_To_Delta",
+        "type": "Copy",
+        "dependsOn": [
+          {
+            "activity": "Lookup_Customer_Count"
+          }
+        ],
+        "inputs": [
+          {
+            "referenceName": "CustomerCsvDataset",
+            "type": "DatasetReference"
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "CustomerDeltaDataset",
+            "type": "DatasetReference"
+          }
+        ],
+        "typeProperties": {
+          "source": {
+            "type": "DelimitedTextSource"
+          },
+          "sink": {
+            "type": "DeltaSink"
+          }
+        }
+      },
+      {
+        "name": "Check_Load_Flag",
+        "type": "IfCondition",
+        "typeProperties": {
+          "expression": {
+            "value": "@equals(variables('load_flag'),'Y')",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "name": "Set_Status_Success",
+              "type": "SetVariable",
+              "typeProperties": {
+                "variableName": "status",
+                "value": {
+                  "value": "LOAD_COMPLETED",
+                  "type": "Expression"
+                }
+              }
+            }
+          ],
+          "ifFalseActivities": [
+            {
+              "name": "Set_Status_Skipped",
+              "type": "SetVariable",
+              "typeProperties": {
+                "variableName": "status",
+                "value": {
+                  "value": "LOAD_SKIPPED",
+                  "type": "Expression"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

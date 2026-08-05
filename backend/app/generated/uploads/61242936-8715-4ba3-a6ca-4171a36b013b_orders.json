@@ -1,0 +1,97 @@
+{
+  "name": "Orders_Load_Daily",
+  "properties": {
+    "parameters": {
+      "source_container": {
+        "type": "String",
+        "defaultValue": "raw"
+      },
+      "source_file": {
+        "type": "String",
+        "defaultValue": "orders.csv"
+      }
+    },
+    "variables": {
+      "load_flag": {
+        "type": "String",
+        "defaultValue": "Y"
+      },
+      "status": {
+        "type": "String",
+        "defaultValue": "INIT"
+      }
+    },
+    "activities": [
+      {
+        "name": "Lookup_Staging_Count",
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "AzureSqlSource",
+            "sqlReaderQuery": "SELECT COUNT(*) AS cnt FROM staging.orders_stg"
+          }
+        }
+      },
+      {
+        "name": "Copy_Orders_To_Delta",
+        "type": "Copy",
+        "inputs": [
+          {
+            "referenceName": "OrdersCsvDataset",
+            "type": "DatasetReference"
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "OrdersDeltaDataset",
+            "type": "DatasetReference"
+          }
+        ],
+        "typeProperties": {
+          "source": {
+            "type": "DelimitedTextSource"
+          },
+          "sink": {
+            "type": "DeltaSink"
+          }
+        }
+      },
+      {
+        "name": "If_Check_Load_Flag",
+        "type": "IfCondition",
+        "typeProperties": {
+          "expression": {
+            "value": "@equals(variables('load_flag'),'Y')",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "name": "Set_Status_Success",
+              "type": "SetVariable",
+              "typeProperties": {
+                "variableName": "status",
+                "value": {
+                  "value": "LOAD_COMPLETED",
+                  "type": "Expression"
+                }
+              }
+            }
+          ],
+          "ifFalseActivities": [
+            {
+              "name": "Set_Status_Skipped",
+              "type": "SetVariable",
+              "typeProperties": {
+                "variableName": "status",
+                "value": {
+                  "value": "LOAD_SKIPPED",
+                  "type": "Expression"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
